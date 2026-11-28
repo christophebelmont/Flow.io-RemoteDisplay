@@ -726,12 +726,14 @@ void NextionDriver::updateConfigPagination_(const ConfigMenuView& view)
     // Apply visibility after page variables, which may trigger HMI scripts.
     const bool canPrev = view.pageIndex > 0U;
     const bool canNext = view.pageIndex + 1U < view.pageCount;
-    // HMI navigation scripts can change these buttons independently of our
-    // visibility cache. Always apply both states, including explicit vis ...,0.
+    // 7.0.0 has captioned 3D buttons: keep each image visible and disable
+    // only its touch region. Older 6.0.0 Nextion screens retain old behavior.
+    const bool threeDMenu = versionDetected_ &&
+                            strcmp(displayVersion_, "7.0.0") == 0;
     configVisibilityKnownMask_ &= ~((1UL << 3U) | (1UL << 4U));
-    (void)setConfigVisibility_(3U, "bPrev", canPrev);
+    (void)setConfigVisibility_(3U, "bPrev", threeDMenu || canPrev);
     (void)sendCmdFmt_("tsw bPrev,%u", canPrev ? 1U : 0U);
-    (void)setConfigVisibility_(4U, "bNext", canNext);
+    (void)setConfigVisibility_(4U, "bNext", threeDMenu || canNext);
     (void)sendCmdFmt_("tsw bNext,%u", canNext ? 1U : 0U);
 }
 
@@ -745,12 +747,17 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
         return false;
     }
 
+    const bool threeDMenu = versionDetected_ &&
+                            strcmp(displayVersion_, "7.0.0") == 0;
+    if (threeDMenu) (void)sendCmd_("vis tLoading,0");
     (void)sendText_("tPath", view.breadcrumb);
-    (void)setConfigVisibility_(0U, "bHome", view.canHome);
+    // Keep captioned 3D icons visible even while unavailable, but never
+    // make an unavailable action touchable. No behavior change for TFT 6.0.0.
+    (void)setConfigVisibility_(0U, "bHome", threeDMenu || view.canHome);
     (void)sendCmdFmt_("tsw bHome,%u", view.canHome ? 1U : 0U);
-    (void)setConfigVisibility_(1U, "bBack", view.canBack);
+    (void)setConfigVisibility_(1U, "bBack", threeDMenu || view.canBack);
     (void)sendCmdFmt_("tsw bBack,%u", view.canBack ? 1U : 0U);
-    (void)setConfigVisibility_(2U, "bValid", view.canValidate);
+    (void)setConfigVisibility_(2U, "bValid", threeDMenu || view.canValidate);
     (void)sendCmdFmt_("tsw bValid,%u", view.canValidate ? 1U : 0U);
     updateConfigPagination_(view);
     (void)sendCmdFmt_("vaCtxRef.val=%lu", (unsigned long)view.contextRef);
@@ -933,12 +940,19 @@ bool NextionDriver::parseCustomFrame_(const uint8_t* frame, uint8_t len, HmiEven
                              ((uint32_t)payload[3] << 16) |
                              ((uint32_t)payload[4] << 24);
             }
+            // Returning from the keyboard can send a PAGE frame for the
+            // *same* page with a context. It still needs to restore the
+            // authoritative ConfigMenuModel state on Flow.io via UDP.
+            const bool restoreContext = contextRef != 0U &&
+                                        isMenuPageId_(payload[0]);
             const bool emitted = handlePageId_(payload[0], true, out);
-            if (emitted) {
-                out.contextRef = contextRef;
+            if (restoreContext) {
+                out.type = HmiEventType::ConfigEnter;
                 out.pageId = payload[0];
             }
-            return emitted;
+            if (out.type == HmiEventType::ConfigEnter)
+                out.contextRef = contextRef;
+            return emitted || restoreContext;
         }
 
         case NEXTION_CMD_NAV:

@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+"""Check UART + UDP Nextion menu behavior and wire contract."""
+from pathlib import Path
+import re
+ROOT = Path(__file__).resolve().parents[2]
+def src(p): return (ROOT / p).read_text(encoding="utf-8")
+driver = src("src/Modules/HMIModule/Drivers/NextionDriver.cpp")
+client = src("src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp")
+protocol = src("src/Core/Hmi/HmiUdpProtocol.h")
+models = src("src/Modules/HMIModule/ConfigMenuModel.h")
+config = src("platformio.ini")
+assert 'strcmp(displayVersion_, "7.0.0") == 0' in driver
+for condition in ("view.canHome", "view.canBack", "view.canValidate", "canPrev", "canNext"):
+    assert f"threeDMenu || {condition}" in driver, condition
+for button in ("bHome", "bBack", "bValid", "bPrev", "bNext"):
+    assert f'tsw {button},%u' in driver, button
+assert re.search(r"nextion_firmware_version\s*=\s*'\"6\.0\.0\"'", config)
+assert "const bool restoreContext = contextRef != 0U" in driver
+assert "out.type = HmiEventType::ConfigEnter;" in driver
+assert "out.contextRef = contextRef;" in driver
+assert "return emitted || restoreContext;" in driver
+assert "HMI_UDP_VERSION = 7;" in protocol
+assert "HMI_UDP_PORT = 42110;" in protocol
+assert "HMI_UDP_MAX_PACKET = 512;" in protocol
+assert "HMI_UDP_CONFIG_SNAPSHOT_ROWS = ConfigMenuModel::RowsPerPage" in protocol
+assert "ConfigViewSnapshot = 34" in protocol
+assert "RowsPerPage = 6;" in models
+assert "configView_.contextRef = p->contextRef;" in client
+assert "HmiUdpMsgType::ConfigViewSnapshot" in client
+assert "nextion_.renderConfigMenu(configView_)" in client
+assert "hmiUdpEventToPayload(event, payload)" in client
+assert "queueReliablePacket_(HmiUdpMsgType::HmiEvent" in client
+assert "ConfigMenuPaths_Generated" not in driver
+assert "cfg_tree_aliases" not in driver
+assert "network/modbus-tcp/502" not in client
+print("PASS: UDP v7, TFT 6.0.0 and 7.0.0, 5 controls, context restore, 6 rows")

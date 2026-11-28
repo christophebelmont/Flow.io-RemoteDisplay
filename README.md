@@ -71,3 +71,7 @@ binaires compacts et ne transportent pas de JSON.
 
 La documentation d'intégration du firmware Flow.io est disponible dans
 `docs/remote-display-udp.md`.
+
+## Synchronisation avec Flow.io-Waveshare
+
+La navigation ConfigStore et ses chemins virtuels sont définis **uniquement dans Flow.io**. Ce firmware distant reçoit les vues HMI par UDP et renvoie les actions de l'écran Nextion ; il n'embarque pas de copie des alias. Après toute évolution Nextion sur Flow.io, vérifier si le pilote UART du RemoteDisplay doit aussi être mis à jour. Voir [le contrat de compatibilité Nextion UART/UDP](docs/remote-display-udp.md) et exécuter `python scripts/tests/test_nextion_udp_menu_compat.py` suivi de `pio run -e FlowConnectDisplay`.
