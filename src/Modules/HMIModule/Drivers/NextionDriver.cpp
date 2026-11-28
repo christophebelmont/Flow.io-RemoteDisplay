@@ -783,7 +783,7 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
         bool showValue = row.visible && row.valueVisible;
         bool showRowButton = row.visible &&
                              view.mode == ConfigMenuMode::Browse &&
-                             (row.canEdit || row.canEnter);
+                             row.valueVisible && (row.canEdit || row.canEnter);
         bool leftTouchable = row.visible && view.mode == ConfigMenuMode::Browse;
         if (alarmRow) {
             showValue = alarmCritical || alarmLatchOk;
@@ -807,7 +807,8 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
                 (void)sendCmdFmt_("%s.bco=%lu", rightObj, (unsigned long)(alarmCritical ? 53925U : 64520U));
             }
             if (alarmLatchOk) {
-                (void)sendCmdFmt_("%s.bco=%u", rowButtonObj, 64520U);
+                // Only legacy 6.0.0 uses a painted row arrow; 7.0.0 uses a hotspot.
+                if (!threeDMenu) (void)sendCmdFmt_("%s.bco=%u", rowButtonObj, 64520U);
             }
         }
         (void)sendCmdFmt_("%s.val=%u", editTypeObj, (unsigned)editType);
@@ -861,7 +862,7 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
         bool showValue = row.visible && row.valueVisible;
         bool showRowButton = row.visible &&
                              view.mode == ConfigMenuMode::Browse &&
-                             (row.canEdit || row.canEnter);
+                             row.valueVisible && (row.canEdit || row.canEnter);
         if (alarmRow) {
             showValue = alarmCritical || alarmLatchOk;
             showRowButton = alarmLatchOk;
@@ -879,7 +880,7 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
             (void)setConfigVisibility_((uint8_t)(visibilityBit + 2U), rowButtonObj, showRowButton);
             (void)sendCmdFmt_("tsw %s,%u", rowButtonObj, showRowButton ? 1U : 0U);
             if (alarmLatchOk) {
-                (void)sendCmdFmt_("%s.bco=%u", rowButtonObj, 64520U);
+                if (strcmp(displayVersion_, "7.0.0") != 0) (void)sendCmdFmt_("%s.bco=%u", rowButtonObj, 64520U);
             }
         }
 

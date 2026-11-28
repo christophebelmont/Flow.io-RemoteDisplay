@@ -33,4 +33,10 @@ assert "queueReliablePacket_(HmiUdpMsgType::HmiEvent" in client
 assert "ConfigMenuPaths_Generated" not in driver
 assert "cfg_tree_aliases" not in driver
 assert "network/modbus-tcp/502" not in client
+# The 3.5-inch 7.0.0 menu uses invisible row hotspots: never attempt
+# to paint a native bco on them. Keep the 6.0.0 legacy arrow code path.
+assert driver.count("row.valueVisible && (row.canEdit || row.canEnter)") == 2
+assert 'if (!threeDMenu) (void)sendCmdFmt_("%s.bco=%u", rowButtonObj, 64520U)' in driver
+assert 'if (strcmp(displayVersion_, "7.0.0") != 0) (void)sendCmdFmt_("%s.bco=%u", rowButtonObj, 64520U)' in driver
+print("PASS: arrow-free 7.0.0 hotspots and legacy 6.0.0 row-arrow rendering")
 print("PASS: UDP v7, TFT 6.0.0 and 7.0.0, 5 controls, context restore, 6 rows")

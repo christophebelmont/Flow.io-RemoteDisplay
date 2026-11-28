@@ -120,6 +120,8 @@ Les écrans Nextion TFT **6.0.0** (notamment 5″/7″ déjà installés) conser
 
 Lors du retour du clavier vers la même page de configuration, le `PAGE` contextualisé doit toujours être converti en `ConfigEnter` avec `contextRef`, même si l'identifiant de page n'a pas changé. Cela rétablit l'état de saisie du modèle de menu sur Flow.io.
 
+**Navigation 3,5″ TFT 7.0.0 sans flèches :** les lignes du menu sont activables directement par leur libellé. Les composants `bR0..bR5` du HMI 7.0.0 sont des zones tactiles transparentes, sans image de flèche. Le pilote distant ne doit pas écrire `.bco` sur ces zones ; les flèches du TFT 6.0.0 conservent leurs attributs d'origine. Le clic sur une feuille remonte l'événement `RowActivate` et c'est le modèle unique Flow.io qui choisit entre `enterRow` et `editRow`, sans nouveau message réseau ni alias côté RemoteDisplay.
+
 **Vérifications à chaque modification HMI/Nextion :** confronter ce pilote avec `Flow.io-Waveshare`, vérifier les deux transports (UART local et UDP distant), les versions 6.0.0/7.0.0, les interactions Home/Back/Prev/Next/Valid, les valeurs modifiées après retour de clavier, la connexion/reconnexion UDP et les tests des deux firmwares. Le contrôle automatisé se lance avec `python scripts/tests/test_nextion_udp_menu_compat.py` puis `pio run -e FlowConnectDisplay`. Le dépôt Flow.io dispose aussi de `scripts/tests/test_hmi_udp_remote_compat.py` pour contrôler les deux dépôts ensemble.
 
 **Validation logicielle avant publication :** le correctif des trois comportements ci-dessus a déjà été compilé dans la CI croisée de Flow.io (exécution `46133458281`). Le test sur écran physique reste distinct et nécessaire.
