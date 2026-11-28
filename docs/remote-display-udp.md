@@ -109,3 +109,17 @@ Nextion local. `RemoteHmiUdpDriver::readRtc()` envoie `RtcReadRequest`;
 `FlowConnectDisplay` lit `rtc0` à `rtc5` sur le Nextion local puis répond avec
 `RtcReadResponse` acquitté. `RtcWrite` reste envoyé de `FlowIO` vers
 `FlowConnectDisplay` et appliqué localement sur le Nextion.
+
+## Compatibilité du menu ConfigStore partagé — UART local et UDP distant
+
+Le contrôleur **Flow.io-Waveshare** est l'unique propriétaire du modèle de navigation `ConfigMenuModel` et de la hiérarchie `cfg_tree_aliases` / `cfg_tree_virtual_branches`. Le firmware RemoteDisplay ne doit maintenir **aucune deuxième liste de chemins** : il affiche les six lignes reçues par `ConfigViewSnapshot` et renvoie les événements tactiles avec leur contexte `contextRef`.
+
+Le protocole UDP **version 7**, son port `42110`, les ACK/retransmissions et les structures binaires ne changent pas. Les chemins plus profonds, par exemple `network/modbus-tcp/502`, sont condensés par Flow.io dans le titre transmis (24 octets) ; le titre ne sert jamais de clé ConfigStore pour une écriture.
+
+Les écrans Nextion TFT **6.0.0** (notamment 5″/7″ déjà installés) conservent leur comportement de boutons d'origine. Sur le TFT **7.0.0** du 3,5″, les boutons Home, Back, Prev, Next et Valid restent dessinés même lorsque leur action est indisponible : la zone tactile correspondante est désactivée via `tsw`, mais l'image n'est pas masquée.
+
+Lors du retour du clavier vers la même page de configuration, le `PAGE` contextualisé doit toujours être converti en `ConfigEnter` avec `contextRef`, même si l'identifiant de page n'a pas changé. Cela rétablit l'état de saisie du modèle de menu sur Flow.io.
+
+**Vérifications à chaque modification HMI/Nextion :** confronter ce pilote avec `Flow.io-Waveshare`, vérifier les deux transports (UART local et UDP distant), les versions 6.0.0/7.0.0, les interactions Home/Back/Prev/Next/Valid, les valeurs modifiées après retour de clavier, la connexion/reconnexion UDP et les tests des deux firmwares. Le contrôle automatisé se lance avec `python scripts/tests/test_nextion_udp_menu_compat.py` puis `pio run -e FlowConnectDisplay`. Le dépôt Flow.io dispose aussi de `scripts/tests/test_hmi_udp_remote_compat.py` pour contrôler les deux dépôts ensemble.
+
+**Validation logicielle avant publication :** le correctif des trois comportements ci-dessus a déjà été compilé dans la CI croisée de Flow.io (exécution `46133458281`). Le test sur écran physique reste distinct et nécessaire.
