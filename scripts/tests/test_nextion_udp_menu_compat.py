@@ -38,5 +38,9 @@ assert "network/modbus-tcp/502" not in client
 assert driver.count("row.valueVisible && (row.canEdit || row.canEnter)") == 2
 assert 'if (!threeDMenu) (void)sendCmdFmt_("%s.bco=%u", rowButtonObj, 64520U)' in driver
 assert 'if (strcmp(displayVersion_, "7.0.0") != 0) (void)sendCmdFmt_("%s.bco=%u", rowButtonObj, 64520U)' in driver
-print("PASS: arrow-free 7.0.0 hotspots and legacy 6.0.0 row-arrow rendering")
+assert driver.count('"vaCfgEdit.val=%u"') == 2
+assert driver.count('const bool fullRowMenu =') == 2
+assert 'view.mode == ConfigMenuMode::Edit && row.valueVisible && row.editable' in driver
+assert 'leftTouchable = false; // prevent duplicate events under the hotspot' in driver
+print("PASS: full-row TFT 7.0.0 touch, editor delegation and legacy 6.0.0 fallback")
 print("PASS: UDP v7, TFT 6.0.0 and 7.0.0, 5 controls, context restore, 6 rows")

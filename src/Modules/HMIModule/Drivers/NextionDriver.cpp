@@ -749,8 +749,12 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
 
     const bool threeDMenu = versionDetected_ &&
                             strcmp(displayVersion_, "7.0.0") == 0;
+    const bool fullRowMenu = threeDMenu;
     if (threeDMenu) (void)sendCmd_("vis tLoading,0");
     (void)sendText_("tPath", view.breadcrumb);
+    if (fullRowMenu)
+        (void)sendCmdFmt_("vaCfgEdit.val=%u",
+                          view.mode == ConfigMenuMode::Edit ? 1U : 0U);
     // Keep captioned 3D icons visible even while unavailable, but never
     // make an unavailable action touchable. No behavior change for TFT 6.0.0.
     (void)setConfigVisibility_(0U, "bHome", threeDMenu || view.canHome);
@@ -785,10 +789,18 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
                              view.mode == ConfigMenuMode::Browse &&
                              row.valueVisible && (row.canEdit || row.canEnter);
         bool leftTouchable = row.visible && view.mode == ConfigMenuMode::Browse;
+        if (fullRowMenu) {
+            // bR is a single transparent hotspot covering the whole 7.0.0 row.
+            // In Edit mode it delegates to tV's existing keyboard/switch handler.
+            showRowButton = row.visible &&
+                ((view.mode == ConfigMenuMode::Browse && (row.canEnter || row.canEdit)) ||
+                 (view.mode == ConfigMenuMode::Edit && row.valueVisible && row.editable));
+            leftTouchable = false; // prevent duplicate events under the hotspot
+        }
         if (alarmRow) {
             showValue = alarmCritical || alarmLatchOk;
-            showRowButton = alarmLatchOk;
-            leftTouchable = showRowButton;
+            showRowButton = fullRowMenu ? (alarmLatchOk && row.editable) : alarmLatchOk;
+            leftTouchable = fullRowMenu ? false : showRowButton;
         }
         uint8_t editType = row.editType;
         if (editType > 3U) editType = 0U;
@@ -851,6 +863,11 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
     // A keyboard return or navigation invalidates the whole page, so a
     // values-only reply must also restore labels, buttons and visibility.
     if (configVisibilityKnownMask_ == 0U) return renderConfigMenu(view);
+    const bool fullRowMenu = versionDetected_ &&
+                             strcmp(displayVersion_, "7.0.0") == 0;
+    if (fullRowMenu)
+        (void)sendCmdFmt_("vaCfgEdit.val=%u",
+                          view.mode == ConfigMenuMode::Edit ? 1U : 0U);
     updateConfigPagination_(view);
     (void)sendCmdFmt_("vaCtxRef.val=%lu", (unsigned long)view.contextRef);
 
@@ -863,9 +880,14 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
         bool showRowButton = row.visible &&
                              view.mode == ConfigMenuMode::Browse &&
                              row.valueVisible && (row.canEdit || row.canEnter);
+        if (fullRowMenu) {
+            showRowButton = row.visible &&
+                ((view.mode == ConfigMenuMode::Browse && (row.canEnter || row.canEdit)) ||
+                 (view.mode == ConfigMenuMode::Edit && row.valueVisible && row.editable));
+        }
         if (alarmRow) {
             showValue = alarmCritical || alarmLatchOk;
-            showRowButton = alarmLatchOk;
+            showRowButton = fullRowMenu ? (alarmLatchOk && row.editable) : alarmLatchOk;
         }
 
         char leftObj[8]{};
@@ -873,6 +895,12 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
         snprintf(leftObj, sizeof(leftObj), "tL%u", (unsigned)i);
         snprintf(rowButtonObj, sizeof(rowButtonObj), "bR%u", (unsigned)i);
         const uint8_t visibilityBit = (uint8_t)(5U + (i * 3U));
+        if (fullRowMenu) {
+            // In-place value refreshes must restore full-row touch as well.
+            (void)setConfigVisibility_((uint8_t)(visibilityBit + 2U), rowButtonObj, showRowButton);
+            (void)sendCmdFmt_("tsw %s,%u", rowButtonObj, showRowButton ? 1U : 0U);
+            (void)sendCmdFmt_("tsw %s,0", leftObj);
+        }
 
         if (alarmRow) {
             const uint32_t leftBco = alarmCritical ? 53925U : (alarmLatchOk ? 64520U : 12710U);
